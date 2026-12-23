@@ -21,6 +21,10 @@ import {
   formatINRCompact,
   numberToIndianWords,
 } from '@/lib/homeLoanCalculator';
+import {
+  DetailedFinancialInsights,
+  EligibilitySummaryCharts,
+} from '@/components/EligibilityCharts';
 
 const DEFAULT_VALUES = {
   monthlyNetSalary: '',
@@ -344,9 +348,9 @@ export function HomeLoanEligibilityCalculator() {
                 value={
                   Number.isFinite(annualInterestRate)
                     ? Math.min(
-                        HOME_LOAN_RULES.sliderMaxInterestRate,
-                        Math.max(HOME_LOAN_RULES.sliderMinInterestRate, annualInterestRate)
-                      )
+                      HOME_LOAN_RULES.sliderMaxInterestRate,
+                      Math.max(HOME_LOAN_RULES.sliderMinInterestRate, annualInterestRate)
+                    )
                     : HOME_LOAN_RULES.defaultInterestRate
                 }
                 onChange={(e) => setRateRaw(e.target.value)}
@@ -410,11 +414,10 @@ export function HomeLoanEligibilityCalculator() {
             {/* Body: Explanation + Key Metrics */}
             <div className="p-5 sm:p-8">
               <div
-                className={`flex items-start gap-2.5 rounded-xl border p-3.5 text-xs leading-relaxed sm:text-sm ${
-                  result.limitingFactor === 'insufficient_capacity'
-                    ? 'border-amber-200 bg-amber-50 text-amber-900'
-                    : 'border-teal-100 bg-teal-50/70 text-teal-900'
-                }`}
+                className={`flex items-start gap-2.5 rounded-xl border p-3.5 text-xs leading-relaxed sm:text-sm ${result.limitingFactor === 'insufficient_capacity'
+                  ? 'border-amber-200 bg-amber-50 text-amber-900'
+                  : 'border-teal-100 bg-teal-50/70 text-teal-900'
+                  }`}
               >
                 {result.limitingFactor === 'insufficient_capacity' ? (
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
@@ -457,8 +460,22 @@ export function HomeLoanEligibilityCalculator() {
               </div>
             </div>
           </motion.div>
+
+          <EligibilitySummaryCharts
+            result={result}
+            monthlyNetSalary={Number.isFinite(monthlyNetSalary) ? monthlyNetSalary : 0}
+            existingMonthlyEmis={Number.isFinite(existingMonthlyEmis) ? existingMonthlyEmis : 0}
+            estimatedPropertyValue={
+              Number.isFinite(estimatedPropertyValue) ? estimatedPropertyValue : 0
+            }
+          />
         </section>
       </div>
+
+      <DetailedFinancialInsights
+        result={result}
+        annualInterestRate={Number.isFinite(annualInterestRate) ? annualInterestRate : 0}
+      />
     </div>
   );
 }

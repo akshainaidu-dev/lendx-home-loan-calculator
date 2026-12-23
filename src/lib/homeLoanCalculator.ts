@@ -15,6 +15,7 @@ export interface HomeLoanResult {
   annualNetIncome: number;
   foir: number;
   foirPercentage: number;
+  actualFoirPercentage: number;
   maxPermissibleEmi: number;
   availableEmiCapacity: number;
   eligibleTenureYears: number;
@@ -176,6 +177,7 @@ export function calculateHomeLoanEligibility(input: HomeLoanInput): HomeLoanResu
       annualNetIncome: 0,
       foir: 0,
       foirPercentage: 0,
+      actualFoirPercentage: 0,
       maxPermissibleEmi: 0,
       availableEmiCapacity: 0,
       eligibleTenureYears,
@@ -231,6 +233,10 @@ export function calculateHomeLoanEligibility(input: HomeLoanInput): HomeLoanResu
     0,
     monthlyNetSalary - safeExistingEmis - estimatedMonthlyEmi
   );
+  const actualFoirPercentage =
+    monthlyNetSalary > 0
+      ? ((safeExistingEmis + estimatedMonthlyEmi) / monthlyNetSalary) * 100
+      : 0;
 
   let limitingFactor: LimitingFactor = 'income';
   if (availableEmiCapacity <= 0 || finalLoanEligibility <= 0) {
@@ -248,6 +254,7 @@ export function calculateHomeLoanEligibility(input: HomeLoanInput): HomeLoanResu
     annualNetIncome,
     foir,
     foirPercentage,
+    actualFoirPercentage,
     maxPermissibleEmi,
     availableEmiCapacity,
     eligibleTenureYears,
@@ -381,4 +388,75 @@ export function numberToIndianWords(amount: number): string {
   }
 
   return `${parts.join(' ')} Rupees`;
+}
+
+export interface YearlyAmortisationPoint {
+  year: number;
+  yearLabel: string;
+  openingBalance: number;
+  closingBalance: number;
+  annualPrincipalPaid: number;
+  annualInterestPaid: number;
+  cumulativePrincipalPaid: number;
+  cumulativeInterestPaid: number;
+}
+
+/**
+ * Generates a year-by-year amortisation schedule from the exact monthly schedule.
+ * Preserves full floating-point precision internally.
+ */
+export function generateYearlyAmortisationSchedule(
+  principal: number,
+  annualInterestRate: number,
+  tenureYears: number
+): YearlyAmortisationPoint[] {
+  if (
+    !Number.isFinite(principal) ||
+    !Number.isFinite(annualInterestRate) ||
+    !Number.isFinite(tenureYears) ||
+    principal <= 0 ||
+    tenureYears <= 0
+  ) {
+    return [];
+  }
+
+  const emi = calculateEMI(principal, annualInterestRate, tenureYears);
+  const r = annualInterestRate / 1200;
+  const totalYears = Math.floor(tenureYears);
+  const schedule: YearlyAmortisationPoint[] = [];
+
+  let balance = principal;
+  let cumulativePrincipalPaid = 0;
+  let cumulativeInterestPaid = 0;
+
+  for (let year = 1; year <= totalYears; year++) {
+    const openingBalance = balance;
+    let annualPrincipalPaid = 0;
+    let annualInterestPaid = 0;
+
+    for (let month = 1; month <= 12; month++) {
+      if (balance <= 0) break;
+      const interest = r > 0 ? balance * r : 0;
+      const principalPaid = Math.min(balance, Math.max(0, emi - interest));
+      balance = Math.max(0, balance - principalPaid);
+
+      annualInterestPaid += interest;
+      annualPrincipalPaid += principalPaid;
+      cumulativeInterestPaid += interest;
+      cumulativePrincipalPaid += principalPaid;
+    }
+
+    schedule.push({
+      year,
+      yearLabel: `Yr ${year}`,
+      openingBalance,
+      closingBalance: balance,
+      annualPrincipalPaid,
+      annualInterestPaid,
+      cumulativePrincipalPaid,
+      cumulativeInterestPaid,
+    });
+  }
+
+  return schedule;
 }
