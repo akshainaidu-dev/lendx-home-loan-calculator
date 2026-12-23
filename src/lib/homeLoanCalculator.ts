@@ -23,6 +23,7 @@ export interface HomeLoanResult {
   incomeBasedEligibility: number;
   ltv: number;
   ltvPercentage: number;
+  actualLtvPercentage: number;
   propertyBasedEligibility: number;
   finalLoanEligibility: number;
   requiredOwnContribution: number;
@@ -49,18 +50,41 @@ export function getApplicableFoir(annualNetIncome: number): number {
 }
 
 /**
- * Returns the applicable LTV (as a decimal, e.g. 0.75) for a given property value.
+ * Returns the applicable LTV percentage (90, 80, or 75) based on loan amount.
  */
-export function getApplicableLtv(propertyValue: number): number {
-  if (!Number.isFinite(propertyValue) || propertyValue <= 0) {
-    return LTV_SLABS[0].ltv;
+export function getLTVPercentage(loanAmount: number): number {
+  if (!Number.isFinite(loanAmount) || loanAmount <= 3_000_000) return 90;
+  if (loanAmount <= 7_500_000) return 80;
+  return 75;
+}
+
+/**
+ * Evaluates all three loan-amount-based LTV slabs independently and returns
+ * the highest valid eligible loan amount.
+ */
+export function calculateFinalEligibility(
+  incomeBasedEligibility: number,
+  propertyValue: number
+): number {
+  if (
+    !Number.isFinite(incomeBasedEligibility) ||
+    !Number.isFinite(propertyValue) ||
+    incomeBasedEligibility <= 0 ||
+    propertyValue <= 0
+  ) {
+    return 0;
   }
-  for (const slab of LTV_SLABS) {
-    if (propertyValue <= slab.maxPropertyValue) {
-      return slab.ltv;
-    }
-  }
-  return LTV_SLABS[LTV_SLABS.length - 1].ltv;
+
+  const slab1 = Math.min(incomeBasedEligibility, propertyValue * 0.9, 3_000_000);
+  const slab2 = Math.min(incomeBasedEligibility, propertyValue * 0.8, 7_500_000);
+  const slab3 = Math.min(incomeBasedEligibility, propertyValue * 0.75);
+
+  return Math.max(
+    0,
+    slab1,
+    slab2 > 3_000_000 ? slab2 : 0,
+    slab3 > 7_500_000 ? slab3 : 0
+  );
 }
 
 /**
@@ -160,6 +184,7 @@ export function calculateHomeLoanEligibility(input: HomeLoanInput): HomeLoanResu
       incomeBasedEligibility: 0,
       ltv: 0,
       ltvPercentage: 0,
+      actualLtvPercentage: 0,
       propertyBasedEligibility: 0,
       finalLoanEligibility: 0,
       requiredOwnContribution: hasValidProperty ? estimatedPropertyValue : 0,
@@ -184,14 +209,15 @@ export function calculateHomeLoanEligibility(input: HomeLoanInput): HomeLoanResu
     eligibleTenureYears
   );
 
-  const ltv = getApplicableLtv(estimatedPropertyValue);
-  const ltvPercentage = ltv * 100;
-  const propertyBasedEligibility = estimatedPropertyValue * (ltvPercentage / 100);
-
-  const finalLoanEligibility = Math.max(
-    0,
-    Math.min(incomeBasedEligibility, propertyBasedEligibility)
+  const finalLoanEligibility = calculateFinalEligibility(
+    incomeBasedEligibility,
+    estimatedPropertyValue
   );
+  const ltvPercentage = getLTVPercentage(finalLoanEligibility);
+  const ltv = ltvPercentage / 100;
+  const propertyBasedEligibility = estimatedPropertyValue * ltv;
+  const actualLtvPercentage =
+    estimatedPropertyValue > 0 ? (finalLoanEligibility / estimatedPropertyValue) * 100 : 0;
   const requiredOwnContribution = Math.max(0, estimatedPropertyValue - finalLoanEligibility);
 
   const estimatedMonthlyEmi = calculateEMI(
@@ -230,6 +256,7 @@ export function calculateHomeLoanEligibility(input: HomeLoanInput): HomeLoanResu
     incomeBasedEligibility,
     ltv,
     ltvPercentage,
+    actualLtvPercentage,
     propertyBasedEligibility,
     finalLoanEligibility,
     requiredOwnContribution,
@@ -242,23 +269,23 @@ export function calculateHomeLoanEligibility(input: HomeLoanInput): HomeLoanResu
 }
 
 /**
- * Formats a number in Indian Rupee convention with exactly two decimal places.
+ * Formats a number in Indian Rupee convention rounded to the nearest whole rupee.
  */
 export const formatCurrency = (amount: number): string => {
-  if (!Number.isFinite(amount)) return '₹0.00';
+  if (!Number.isFinite(amount)) return '₹0';
   return new Intl.NumberFormat('en-IN', {
     style: 'currency',
     currency: 'INR',
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
   }).format(amount);
 };
 
 /**
- * Formats a number in Indian Rupee convention (defaults to 2 decimal places).
+ * Formats a number in Indian Rupee convention (defaults to 0 decimal places).
  */
-export function formatINR(amount: number, decimals = 2): string {
-  if (!Number.isFinite(amount)) return '₹0.00';
+export function formatINR(amount: number, decimals = 0): string {
+  if (!Number.isFinite(amount)) return '₹0';
   return new Intl.NumberFormat('en-IN', {
     style: 'currency',
     currency: 'INR',

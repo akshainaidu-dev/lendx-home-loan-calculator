@@ -1,5 +1,1 @@
-import { redirect } from 'next/navigation';
-
-export default function HomePage() {
-  redirect('/calculators/home-loan-eligibility');
-}
+export { default, metadata } from './calculators/home-loan-eligibility/page';

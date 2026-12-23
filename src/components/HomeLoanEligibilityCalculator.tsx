@@ -19,7 +19,6 @@ import {
   formatCurrency,
   formatINR,
   formatINRCompact,
-  getApplicableLtv,
 } from '@/lib/homeLoanCalculator';
 
 const DEFAULT_VALUES = {
@@ -105,10 +104,6 @@ export function HomeLoanEligibilityCalculator() {
   );
 
   const liveTenureYears = calculateEligibleTenureYears(age);
-  const liveLtvPercent =
-    Number.isFinite(estimatedPropertyValue) && estimatedPropertyValue > 0
-      ? Math.round(getApplicableLtv(estimatedPropertyValue) * 100)
-      : null;
 
   const handleReset = () => {
     setSalaryRaw(DEFAULT_VALUES.monthlyNetSalary);
@@ -286,12 +281,6 @@ export function HomeLoanEligibilityCalculator() {
                 <label htmlFor="property-value" className="text-sm font-medium text-slate-800">
                   Estimated Property Value
                 </label>
-                {liveLtvPercent !== null && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-800">
-                    <Building2 className="h-3 w-3" />
-                    LTV: {liveLtvPercent}%
-                  </span>
-                )}
               </div>
               <div className="relative mt-1.5">
                 <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
