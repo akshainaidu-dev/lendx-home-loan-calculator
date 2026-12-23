@@ -298,7 +298,7 @@ export function formatINR(amount: number, decimals = 0): string {
  * Formats a number in readable Indian Lakh / Crore format as secondary info.
  */
 export function formatINRCompact(amount: number): string {
-  if (!Number.isFinite(amount) || amount <= 0) return '₹0.00';
+  if (!Number.isFinite(amount) || amount <= 0) return '₹0';
   if (amount >= 10_000_000) {
     return `₹${(amount / 10_000_000).toFixed(2)} Crore`;
   }
@@ -306,4 +306,79 @@ export function formatINRCompact(amount: number): string {
     return `₹${(amount / 100_000).toFixed(2)} Lakh`;
   }
   return formatCurrency(amount);
+}
+
+const ONES = [
+  '',
+  'One',
+  'Two',
+  'Three',
+  'Four',
+  'Five',
+  'Six',
+  'Seven',
+  'Eight',
+  'Nine',
+  'Ten',
+  'Eleven',
+  'Twelve',
+  'Thirteen',
+  'Fourteen',
+  'Fifteen',
+  'Sixteen',
+  'Seventeen',
+  'Eighteen',
+  'Nineteen',
+];
+
+const TENS = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+
+function twoDigitsToWords(n: number): string {
+  if (n < 20) return ONES[n];
+  const ten = Math.floor(n / 10);
+  const one = n % 10;
+  return one ? `${TENS[ten]} ${ONES[one]}` : TENS[ten];
+}
+
+function threeDigitsToWords(n: number): string {
+  const hundred = Math.floor(n / 100);
+  const rest = n % 100;
+  if (hundred && rest) return `${ONES[hundred]} Hundred ${twoDigitsToWords(rest)}`;
+  if (hundred) return `${ONES[hundred]} Hundred`;
+  return twoDigitsToWords(rest);
+}
+
+/**
+ * Converts a positive number into Indian numbering system words (e.g. "One Crore Rupees").
+ */
+export function numberToIndianWords(amount: number): string {
+  if (!Number.isFinite(amount) || amount <= 0) return '';
+  let n = Math.round(amount);
+  if (n === 0) return 'Zero Rupees';
+
+  const parts: string[] = [];
+
+  const crore = Math.floor(n / 10_000_000);
+  if (crore > 0) {
+    parts.push(`${crore >= 100 ? threeDigitsToWords(crore) : twoDigitsToWords(crore)} Crore`);
+    n %= 10_000_000;
+  }
+
+  const lakh = Math.floor(n / 100_000);
+  if (lakh > 0) {
+    parts.push(`${twoDigitsToWords(lakh)} Lakh`);
+    n %= 100_000;
+  }
+
+  const thousand = Math.floor(n / 1_000);
+  if (thousand > 0) {
+    parts.push(`${twoDigitsToWords(thousand)} Thousand`);
+    n %= 1_000;
+  }
+
+  if (n > 0) {
+    parts.push(threeDigitsToWords(n));
+  }
+
+  return `${parts.join(' ')} Rupees`;
 }

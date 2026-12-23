@@ -19,6 +19,7 @@ import {
   formatCurrency,
   formatINR,
   formatINRCompact,
+  numberToIndianWords,
 } from '@/lib/homeLoanCalculator';
 
 const DEFAULT_VALUES = {
@@ -304,7 +305,7 @@ export function HomeLoanEligibilityCalculator() {
               </div>
               {Number.isFinite(estimatedPropertyValue) && estimatedPropertyValue > 0 && (
                 <p className="mt-1 text-xs text-slate-500">
-                  {formatINRCompact(estimatedPropertyValue)}
+                  {numberToIndianWords(estimatedPropertyValue)}
                 </p>
               )}
               {validationErrors.property && (
@@ -446,6 +447,11 @@ export function HomeLoanEligibilityCalculator() {
                   <p className="text-xs text-slate-500">Required Own Contribution</p>
                   <p className="mt-1 text-base font-bold text-slate-900 sm:text-xl">
                     {formatCurrency(result.requiredOwnContribution)}
+                    {result.requiredOwnContribution > 0 && (
+                      <span className="ml-1.5 text-xs font-semibold text-teal-700 sm:text-sm">
+                        ({formatINRCompact(result.requiredOwnContribution)})
+                      </span>
+                    )}
                   </p>
                 </div>
               </div>
